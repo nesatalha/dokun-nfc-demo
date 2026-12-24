@@ -1,4 +1,4 @@
-import { products, createInquiry } from './catalog.mjs';
+import { products, createInquiry } from './catalog.mjs?v=2';
 
 const choices = document.querySelector('#product-choices');
 for (const product of products) {
@@ -61,28 +61,85 @@ document.querySelector('#restaurant-set').addEventListener('click', () => {
   document.querySelector('[name="business"]').focus();
   notify('Yorum kartı, stand ve bileklik seçildi. Adetleri düzenleyebilirsiniz.');
 });
-document.querySelector('#inquiry-form').addEventListener('submit', event => {
+const INQUIRY_EMAIL = 'info@dokunn.com';
+const INQUIRY_ENDPOINT = `https://formsubmit.co/ajax/${INQUIRY_EMAIL}`;
+const dialogStates = {
+  draft: ['Talep taslağı hazır.', 'Henüz gönderilmedi. E-posta uygulamanızda açarak veya metni kopyalayarak bize iletebilirsiniz.'],
+  sent: ['Talebiniz gönderildi.', 'Teşekkürler. Verdiğiniz e-posta adresinden size dönüş yapacağız. Talebinizin özeti:'],
+  failed: ['Talebiniz gönderilemedi.', `Bilgileriniz silinmedi. Aşağıdaki metni e-posta uygulamanızla ${INQUIRY_EMAIL} adresine gönderebilir veya biraz sonra yeniden deneyebilirsiniz.`]
+};
+function showInquiry(state, text, business) {
+  const [title, message] = dialogStates[state];
+  document.querySelector('#inquiry-dialog-title').textContent = title;
+  document.querySelector('#inquiry-message').textContent = message;
+  document.querySelector('#inquiry-text').value = text;
+  document.querySelector('#copy-status').textContent = '';
+  const mail = document.querySelector('#mail-inquiry');
+  mail.hidden = state === 'sent';
+  mail.href = `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(`Teklif talebi: ${business.trim()}`)}&body=${encodeURIComponent(text)}`;
+  if (!inquiryDialog.open) inquiryDialog.showModal();
+}
+async function sendInquiry(data, text) {
+  const business = data.get('business').trim();
+  const response = await fetch(INQUIRY_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      _subject: `Teklif talebi: ${business}`,
+      _template: 'box',
+      _honey: data.get('_honey'),
+      name: data.get('contact').trim(),
+      email: data.get('email').trim(),
+      Talep: text
+    }),
+    signal: AbortSignal.timeout(20_000)
+  });
+  const result = await response.json();
+  // The service answers 200 with success "false" for problems such as an unconfirmed address.
+  if (!response.ok || String(result.success) !== 'true') throw new Error('Inquiry was not accepted');
+}
+let sending = false;
+document.querySelector('#inquiry-form').addEventListener('submit', async event => {
   event.preventDefault();
+  if (sending) return;
   const form = event.currentTarget;
   const data = new FormData(form);
+  const formError = document.querySelector('#form-error');
+  let text;
   try {
     const items = data.getAll('product').map(id => ({ id, quantity: Number(document.querySelector(`#qty-${id}`).value) }));
-    const result = createInquiry({ business: data.get('business'), sector: data.get('sector'), items, note: data.get('note') });
-    document.querySelector('#form-error').textContent = '';
-    document.querySelector('#inquiry-text').value = result;
-    document.querySelector('#copy-status').textContent = '';
-    inquiryDialog.showModal();
+    text = createInquiry({ business: data.get('business'), sector: data.get('sector'), contact: data.get('contact'), email: data.get('email'), phone: data.get('phone'), items, note: data.get('note') });
+    formError.textContent = '';
   } catch (error) {
-    document.querySelector('#form-error').textContent = error.message;
+    formError.textContent = error.message;
     choices.querySelector('input').focus();
+    return;
   }
+  const button = form.querySelector('.form-submit');
+  const label = button.querySelector('b');
+  sending = true;
+  button.disabled = true;
+  label.textContent = 'Gönderiliyor…';
+  let state = 'sent';
+  try {
+    await sendInquiry(data, text);
+    form.reset();
+    for (const quantity of choices.querySelectorAll('input[type="number"]')) quantity.disabled = true;
+  } catch {
+    state = 'failed';
+  } finally {
+    sending = false;
+    button.disabled = false;
+    label.textContent = 'Talebi gönder';
+  }
+  showInquiry(state, text, data.get('business'));
 });
 document.querySelector('#copy-inquiry').addEventListener('click', async () => {
   const textarea = document.querySelector('#inquiry-text');
   const status = document.querySelector('#copy-status');
   try {
     await navigator.clipboard.writeText(textarea.value);
-    status.textContent = 'Metin panoya kopyalandı. Henüz bir yere gönderilmedi.';
+    status.textContent = 'Metin panoya kopyalandı.';
   } catch {
     textarea.focus();
     textarea.select();
@@ -123,9 +180,7 @@ if (document.modelContext?.registerTool) {
       }
       productDialog.close();
       document.querySelector('#form-error').textContent = '';
-      document.querySelector('#inquiry-text').value = draft;
-      document.querySelector('#copy-status').textContent = '';
-      if (!inquiryDialog.open) inquiryDialog.showModal();
+      showInquiry('draft', draft, input.business);
       return { status: 'draft_ready', sent: false, draft };
     }
   };

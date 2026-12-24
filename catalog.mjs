@@ -7,7 +7,7 @@ export const products = [
   { id: 'guest-keyring', name: 'Misafir Anahtarlığı', type: '06 / ANAHTARLIK', description: 'Misafirinizin yanında taşıdığı anahtarlığı, otelinizin dijital rehberine dönüştürün.', use: 'Otel konumu, kahvaltı saatleri, çevre önerileri veya resepsiyon iletişimi için mevcut rehber bağlantısını paylaşın.', note: 'Bu ürün kapı açma kartı değildir. Telefonla URL okumayı destekleyen NFC modeli seçilir. Rehber sayfası oluşturma ayrı hizmettir; kişisel veya gizli bilgiler açık bağlantıya konulmamalıdır.' }
 ];
 
-export function createInquiry({ business, sector = '', items, note = '' }) {
+export function createInquiry({ business, sector = '', contact = '', email = '', phone = '', items, note = '' }) {
   if (typeof business !== 'string' || !business.trim()) throw new Error('İşletme adını girin.');
   if (!Array.isArray(items) || !items.length) throw new Error('En az bir ürün seçin.');
   const lines = items.map(({ id, quantity }) => {
@@ -16,5 +16,5 @@ export function createInquiry({ business, sector = '', items, note = '' }) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw new Error('Adet 1 ile 9999 arasında bir tam sayı olmalı.');
     return `• ${product.name}: ${quantity} adet`;
   });
-  return ['Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.', '', `İşletme: ${business.trim()}`, sector.trim() ? `Sektör: ${sector.trim()}` : '', '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
+  return ['Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.', '', `İşletme: ${business.trim()}`, sector.trim() ? `Sektör: ${sector.trim()}` : '', contact.trim() ? `Yetkili: ${contact.trim()}` : '', email.trim() ? `E-posta: ${email.trim()}` : '', phone.trim() ? `Telefon: ${phone.trim()}` : '', '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
 }
