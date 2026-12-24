@@ -7,9 +7,7 @@ export const products = [
   { id: 'guest-keyring', name: 'Misafir Anahtarlığı', type: '06 / ANAHTARLIK', description: 'Misafirinizin yanında taşıdığı anahtarlığı, otelinizin dijital rehberine dönüştürün.', use: 'Otel konumu, kahvaltı saatleri, çevre önerileri veya resepsiyon iletişimi için mevcut rehber bağlantısını paylaşın.', note: 'Bu ürün kapı açma kartı değildir. Telefonla URL okumayı destekleyen NFC modeli seçilir. Rehber sayfası oluşturma ayrı hizmettir; kişisel veya gizli bilgiler açık bağlantıya konulmamalıdır.' }
 ];
 
-export function createInquiry({ business, sector = '', contact = '', email = '', phone = '', items, note = '' }) {
-  if (typeof business !== 'string' || !business.trim()) throw new Error('İşletme adını girin.');
-  if (!Array.isArray(items) || !items.length) throw new Error('En az bir ürün seçin.');
+export function createInquiry({ business = '', sector = '', contact = '', email = '', phone = '', items = [], note = '' }) {
   const lines = items.map(({ id, quantity }) => {
     const product = products.find(p => p.id === id);
     if (!product) throw new Error('Geçerli bir ürün seçin.');
@@ -18,5 +16,5 @@ export function createInquiry({ business, sector = '', contact = '', email = '',
   });
   const details = [['İşletme', business], ['Sektör', sector], ['Yetkili', contact], ['Telefon', phone], ['E-posta', email]]
     .filter(([, value]) => value.trim()).map(([label, value]) => `${label}: ${value.trim()}`);
-  return ['Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.', '', ...details, '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
+  return [lines.length ? 'Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.' : 'Merhaba, NFC ürünleriniz hakkında bilgi almak istiyorum.', '', ...details, '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', lines.length ? 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?' : 'Benimle iletişime geçebilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
 }

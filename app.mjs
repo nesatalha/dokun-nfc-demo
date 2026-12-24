@@ -1,4 +1,4 @@
-import { products, createInquiry } from './catalog.mjs?v=3';
+import { products, createInquiry } from './catalog.mjs?v=4';
 
 const choices = document.querySelector('#product-choices');
 for (const product of products) {
@@ -58,7 +58,7 @@ document.querySelector('#add-product').addEventListener('click', () => {
 document.querySelector('#restaurant-set').addEventListener('click', () => {
   for (const id of ['review-card', 'counter-stand', 'wristband']) selectProduct(id);
   document.querySelector('#form-error').textContent = '';
-  document.querySelector('[name="business"]').focus();
+  document.querySelector('[name="contact"]').focus();
   notify('Yorum kartı, stand ve bileklik seçildi. Adetleri düzenleyebilirsiniz.');
 });
 const INQUIRY_EMAIL = 'info@dokunn.com';
@@ -94,7 +94,7 @@ const dialogStates = {
   sent: ['Talebiniz gönderildi.', 'Teşekkürler. En kısa sürede size dönüş yapacağız. Talebinizin özeti:'],
   failed: ['Talebiniz gönderilemedi.', `Bilgileriniz silinmedi. Aşağıdaki metni e-posta uygulamanızla ${INQUIRY_EMAIL} adresine gönderebilir veya biraz sonra yeniden deneyebilirsiniz.`]
 };
-function showInquiry(state, text, business) {
+function showInquiry(state, text, sender) {
   const [title, message] = dialogStates[state];
   document.querySelector('#inquiry-dialog-title').textContent = title;
   document.querySelector('#inquiry-message').textContent = message;
@@ -102,18 +102,17 @@ function showInquiry(state, text, business) {
   document.querySelector('#copy-status').textContent = '';
   const mail = document.querySelector('#mail-inquiry');
   mail.hidden = state === 'sent';
-  mail.href = `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(`Teklif talebi: ${business.trim()}`)}&body=${encodeURIComponent(text)}`;
+  mail.href = `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(`Teklif talebi: ${sender}`)}&body=${encodeURIComponent(text)}`;
   if (!inquiryDialog.open) inquiryDialog.showModal();
 }
-async function sendInquiry(data, text, captchaToken) {
-  const business = data.get('business').trim();
+async function sendInquiry(data, text, sender, captchaToken) {
   const email = data.get('email').trim();
   const response = await fetch(INQUIRY_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       access_key: INQUIRY_ACCESS_KEY,
-      subject: `Teklif talebi: ${business}`,
+      subject: `Teklif talebi: ${sender}`,
       from_name: 'Dokunn web sitesi',
       botcheck: data.get('botcheck'),
       name: data.get('contact').trim(),
@@ -134,6 +133,13 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
   const form = event.currentTarget;
   const data = new FormData(form);
   const formError = document.querySelector('#form-error');
+  const contact = data.get('contact').trim();
+  if (!contact) {
+    formError.textContent = 'Adınızı yazın.';
+    form.elements.contact.focus();
+    return;
+  }
+  const sender = data.get('business').trim() || contact;
   let text;
   try {
     const items = data.getAll('product').map(id => ({ id, quantity: Number(document.querySelector(`#qty-${id}`).value) }));
@@ -157,7 +163,7 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
   label.textContent = 'Gönderiliyor…';
   let state = 'sent';
   try {
-    await sendInquiry(data, text, captchaToken);
+    await sendInquiry(data, text, sender, captchaToken);
     form.reset();
     for (const quantity of choices.querySelectorAll('input[type="number"]')) quantity.disabled = true;
   } catch {
@@ -168,7 +174,7 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
     button.disabled = false;
     label.textContent = 'Talebi gönder';
   }
-  showInquiry(state, text, data.get('business'));
+  showInquiry(state, text, sender);
 });
 document.querySelector('#copy-inquiry').addEventListener('click', async () => {
   const textarea = document.querySelector('#inquiry-text');
@@ -216,7 +222,7 @@ if (document.modelContext?.registerTool) {
       }
       productDialog.close();
       document.querySelector('#form-error').textContent = '';
-      showInquiry('draft', draft, input.business);
+      showInquiry('draft', draft, input.business.trim());
       return { status: 'draft_ready', sent: false, draft };
     }
   };
