@@ -62,7 +62,33 @@ document.querySelector('#restaurant-set').addEventListener('click', () => {
   notify('Yorum kartı, stand ve bileklik seçildi. Adetleri düzenleyebilirsiniz.');
 });
 const INQUIRY_EMAIL = 'info@dokunn.com';
-const INQUIRY_ENDPOINT = `https://formsubmit.co/ajax/${INQUIRY_EMAIL}`;
+const INQUIRY_ENDPOINT = 'https://api.web3forms.com/submit';
+// Public form identifier, not a secret: it can only deliver to the address it was created for.
+const INQUIRY_ACCESS_KEY = 'c21d99fa-8e7e-414b-a84e-198bc088f91c';
+// Shared hCaptcha site key that Web3Forms documents for its free plan.
+const CAPTCHA_SITE_KEY = '50b2fe65-b00b-4b9e-ad62-3ba471098be2';
+let captchaId;
+function loadCaptcha() {
+  const container = document.querySelector('#form-captcha');
+  window.onInquiryCaptchaLoad = () => {
+    captchaId = window.hcaptcha.render(container, {
+      sitekey: CAPTCHA_SITE_KEY,
+      size: container.clientWidth < 303 ? 'compact' : 'normal',
+      callback: () => { document.querySelector('#form-error').textContent = ''; }
+    });
+  };
+  const script = document.createElement('script');
+  script.src = 'https://js.hcaptcha.com/1/api.js?onload=onInquiryCaptchaLoad&render=explicit&hl=tr';
+  script.async = true;
+  document.head.append(script);
+}
+// Load the third-party captcha only when the visitor gets close to the form.
+const captchaObserver = new IntersectionObserver(entries => {
+  if (!entries.some(entry => entry.isIntersecting)) return;
+  captchaObserver.disconnect();
+  loadCaptcha();
+}, { rootMargin: '600px' });
+captchaObserver.observe(document.querySelector('#inquiry-form'));
 const dialogStates = {
   draft: ['Talep taslağı hazır.', 'Henüz gönderilmedi. E-posta uygulamanızda açarak veya metni kopyalayarak bize iletebilirsiniz.'],
   sent: ['Talebiniz gönderildi.', 'Teşekkürler. En kısa sürede size dönüş yapacağız. Talebinizin özeti:'],
@@ -79,26 +105,27 @@ function showInquiry(state, text, business) {
   mail.href = `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(`Teklif talebi: ${business.trim()}`)}&body=${encodeURIComponent(text)}`;
   if (!inquiryDialog.open) inquiryDialog.showModal();
 }
-async function sendInquiry(data, text) {
+async function sendInquiry(data, text, captchaToken) {
   const business = data.get('business').trim();
   const email = data.get('email').trim();
   const response = await fetch(INQUIRY_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
-      _subject: `Teklif talebi: ${business}`,
-      _template: 'box',
-      _honey: data.get('_honey'),
+      access_key: INQUIRY_ACCESS_KEY,
+      subject: `Teklif talebi: ${business}`,
+      from_name: 'Dokunn web sitesi',
+      botcheck: data.get('botcheck'),
       name: data.get('contact').trim(),
       phone: data.get('phone').trim(),
       ...(email && { email }),
-      Talep: text
+      message: text,
+      ...(captchaToken && { 'h-captcha-response': captchaToken })
     }),
     signal: AbortSignal.timeout(20_000)
   });
   const result = await response.json();
-  // The service answers 200 with success "false" for problems such as an unconfirmed address.
-  if (!response.ok || String(result.success) !== 'true') throw new Error('Inquiry was not accepted');
+  if (!response.ok || result.success !== true) throw new Error('Inquiry was not accepted');
 }
 let sending = false;
 document.querySelector('#inquiry-form').addEventListener('submit', async event => {
@@ -117,6 +144,12 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
     choices.querySelector('input').focus();
     return;
   }
+  // If the captcha could not load, still try: a refusal leads to the e-mail fallback.
+  const captchaToken = captchaId === undefined ? '' : window.hcaptcha.getResponse(captchaId);
+  if (captchaId !== undefined && !captchaToken) {
+    formError.textContent = 'Lütfen “Ben bir insanım” kutusunu işaretleyin.';
+    return;
+  }
   const button = form.querySelector('.form-submit');
   const label = button.querySelector('b');
   sending = true;
@@ -124,12 +157,13 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
   label.textContent = 'Gönderiliyor…';
   let state = 'sent';
   try {
-    await sendInquiry(data, text);
+    await sendInquiry(data, text, captchaToken);
     form.reset();
     for (const quantity of choices.querySelectorAll('input[type="number"]')) quantity.disabled = true;
   } catch {
     state = 'failed';
   } finally {
+    if (captchaId !== undefined) window.hcaptcha.reset(captchaId);
     sending = false;
     button.disabled = false;
     label.textContent = 'Talebi gönder';
