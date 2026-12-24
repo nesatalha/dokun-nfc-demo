@@ -1,4 +1,4 @@
-import { products, createInquiry } from './catalog.mjs?v=4';
+import { products, createInquiry, inquiryFields } from './catalog.mjs?v=5';
 
 const choices = document.querySelector('#product-choices');
 for (const product of products) {
@@ -105,8 +105,7 @@ function showInquiry(state, text, sender) {
   mail.href = `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(`Teklif talebi: ${sender}`)}&body=${encodeURIComponent(text)}`;
   if (!inquiryDialog.open) inquiryDialog.showModal();
 }
-async function sendInquiry(data, text, sender, captchaToken) {
-  const email = data.get('email').trim();
+async function sendInquiry({ 'E-posta': email, ...fields }, sender, botcheck, captchaToken) {
   const response = await fetch(INQUIRY_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -114,11 +113,10 @@ async function sendInquiry(data, text, sender, captchaToken) {
       access_key: INQUIRY_ACCESS_KEY,
       subject: `Teklif talebi: ${sender}`,
       from_name: 'Dokunn web sitesi',
-      botcheck: data.get('botcheck'),
-      name: data.get('contact').trim(),
-      phone: data.get('phone').trim(),
+      ...fields,
+      // The service uses the "email" name for the reply address.
       ...(email && { email }),
-      message: text,
+      ...(botcheck && { botcheck }),
       ...(captchaToken && { 'h-captcha-response': captchaToken })
     }),
     signal: AbortSignal.timeout(20_000)
@@ -140,10 +138,13 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
     return;
   }
   const sender = data.get('business').trim() || contact;
+  let fields;
   let text;
   try {
     const items = data.getAll('product').map(id => ({ id, quantity: Number(document.querySelector(`#qty-${id}`).value) }));
-    text = createInquiry({ business: data.get('business'), sector: data.get('sector'), contact: data.get('contact'), email: data.get('email'), phone: data.get('phone'), items, note: data.get('note') });
+    const input = { business: data.get('business'), sector: data.get('sector'), contact: data.get('contact'), email: data.get('email'), phone: data.get('phone'), items, note: data.get('note') };
+    fields = inquiryFields(input);
+    text = createInquiry(input);
     formError.textContent = '';
   } catch (error) {
     formError.textContent = error.message;
@@ -163,7 +164,7 @@ document.querySelector('#inquiry-form').addEventListener('submit', async event =
   label.textContent = 'Gönderiliyor…';
   let state = 'sent';
   try {
-    await sendInquiry(data, text, sender, captchaToken);
+    await sendInquiry(fields, sender, data.get('botcheck'), captchaToken);
     form.reset();
     for (const quantity of choices.querySelectorAll('input[type="number"]')) quantity.disabled = true;
   } catch {

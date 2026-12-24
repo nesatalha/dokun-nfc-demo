@@ -7,14 +7,18 @@ export const products = [
   { id: 'guest-keyring', name: 'Misafir Anahtarlığı', type: '06 / ANAHTARLIK', description: 'Misafirinizin yanında taşıdığı anahtarlığı, otelinizin dijital rehberine dönüştürün.', use: 'Otel konumu, kahvaltı saatleri, çevre önerileri veya resepsiyon iletişimi için mevcut rehber bağlantısını paylaşın.', note: 'Bu ürün kapı açma kartı değildir. Telefonla URL okumayı destekleyen NFC modeli seçilir. Rehber sayfası oluşturma ayrı hizmettir; kişisel veya gizli bilgiler açık bağlantıya konulmamalıdır.' }
 ];
 
-export function createInquiry({ business = '', sector = '', contact = '', email = '', phone = '', items = [], note = '' }) {
+// Only what the visitor filled in, in the order it should be read.
+export function inquiryFields({ business = '', sector = '', contact = '', email = '', phone = '', items = [], note = '' }) {
   const lines = items.map(({ id, quantity }) => {
     const product = products.find(p => p.id === id);
     if (!product) throw new Error('Geçerli bir ürün seçin.');
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw new Error('Adet 1 ile 9999 arasında bir tam sayı olmalı.');
-    return `• ${product.name}: ${quantity} adet`;
+    return `${product.name} (${quantity} adet)`;
   });
-  const details = [['İşletme', business], ['Sektör', sector], ['Yetkili', contact], ['Telefon', phone], ['E-posta', email]]
-    .filter(([, value]) => value.trim()).map(([label, value]) => `${label}: ${value.trim()}`);
-  return [lines.length ? 'Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.' : 'Merhaba, NFC ürünleriniz hakkında bilgi almak istiyorum.', '', ...details, '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', lines.length ? 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?' : 'Benimle iletişime geçebilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
+  const fields = { Ad: contact, Telefon: phone, 'E-posta': email, İşletme: business, Sektör: sector, Ürünler: lines.join(', '), Not: note };
+  return Object.fromEntries(Object.entries(fields).map(([label, value]) => [label, value.trim()]).filter(([, value]) => value));
+}
+
+export function createInquiry(input) {
+  return Object.entries(inquiryFields(input)).map(([label, value]) => `${label}: ${value}`).join('\n');
 }
