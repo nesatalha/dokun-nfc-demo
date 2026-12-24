@@ -12,6 +12,22 @@ for (const product of products) {
   });
 }
 
+const menuToggle = document.querySelector('.menu-toggle');
+const siteNav = document.querySelector('#site-nav');
+function setMenu(open) {
+  siteNav.classList.toggle('open', open);
+  menuToggle.setAttribute('aria-expanded', String(open));
+}
+menuToggle.hidden = false;
+menuToggle.addEventListener('click', () => setMenu(!siteNav.classList.contains('open')));
+siteNav.addEventListener('click', event => { if (event.target.closest('a')) setMenu(false); });
+document.addEventListener('click', event => { if (!event.target.closest('.site-header')) setMenu(false); });
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !siteNav.classList.contains('open')) return;
+  setMenu(false);
+  menuToggle.focus();
+});
+
 const productDialog = document.querySelector('#product-dialog');
 const inquiryDialog = document.querySelector('#inquiry-dialog');
 let selectedProduct;

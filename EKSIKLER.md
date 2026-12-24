@@ -6,10 +6,10 @@ Son güncelleme: 24 Aralık 2026
 
 - [x] Teklif formu talebi info@dokunn.com adresine gerçekten göndersin
 - [x] Forma ad, e-posta ve telefon alanları eklensin
-- [ ] "Konsept marka" ifadesi kaldırılsın
-- [ ] Ana başlık faydayı söylesin (ör. "Müşteriniz telefonunu yaklaştırsın, Google yorum sayfanız açılsın.")
-- [ ] Mobil menü eklensin; teklif formuna mobilde daha kolay ulaşılsın
-- [ ] Paylaşım görseli ve başlığı (Open Graph), `sitemap.xml` ve `robots.txt` eklensin
+- [x] "Konsept marka" ifadesi kaldırılsın
+- [x] Ana başlık faydayı söylesin (ör. "Müşteriniz telefonunu yaklaştırsın, Google yorum sayfanız açılsın.")
+- [x] Mobil menü eklensin; teklif formuna mobilde daha kolay ulaşılsın
+- [x] Paylaşım görseli ve başlığı (Open Graph), `sitemap.xml` ve `robots.txt` eklensin
 
 ## 2. Bilgi veya içerik bekleyenler
 
