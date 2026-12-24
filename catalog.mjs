@@ -16,5 +16,7 @@ export function createInquiry({ business, sector = '', contact = '', email = '',
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw new Error('Adet 1 ile 9999 arasında bir tam sayı olmalı.');
     return `• ${product.name}: ${quantity} adet`;
   });
-  return ['Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.', '', `İşletme: ${business.trim()}`, sector.trim() ? `Sektör: ${sector.trim()}` : '', contact.trim() ? `Yetkili: ${contact.trim()}` : '', email.trim() ? `E-posta: ${email.trim()}` : '', phone.trim() ? `Telefon: ${phone.trim()}` : '', '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
+  const details = [['İşletme', business], ['Sektör', sector], ['Yetkili', contact], ['Telefon', phone], ['E-posta', email]]
+    .filter(([, value]) => value.trim()).map(([label, value]) => `${label}: ${value.trim()}`);
+  return ['Merhaba, aşağıdaki NFC ürünleri için bilgi ve teklif almak istiyorum.', '', ...details, '', ...lines, note.trim() ? `\nNot: ${note.trim()}` : '', '', 'Model, kişiselleştirme, fiyat ve teslimat bilgilerini paylaşabilir misiniz?'].filter((line, index, all) => line || all[index - 1] !== '').join('\n');
 }

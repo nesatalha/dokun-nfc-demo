@@ -1,4 +1,4 @@
-import { products, createInquiry } from './catalog.mjs?v=2';
+import { products, createInquiry } from './catalog.mjs?v=3';
 
 const choices = document.querySelector('#product-choices');
 for (const product of products) {
@@ -65,7 +65,7 @@ const INQUIRY_EMAIL = 'info@dokunn.com';
 const INQUIRY_ENDPOINT = `https://formsubmit.co/ajax/${INQUIRY_EMAIL}`;
 const dialogStates = {
   draft: ['Talep taslağı hazır.', 'Henüz gönderilmedi. E-posta uygulamanızda açarak veya metni kopyalayarak bize iletebilirsiniz.'],
-  sent: ['Talebiniz gönderildi.', 'Teşekkürler. Verdiğiniz e-posta adresinden size dönüş yapacağız. Talebinizin özeti:'],
+  sent: ['Talebiniz gönderildi.', 'Teşekkürler. En kısa sürede size dönüş yapacağız. Talebinizin özeti:'],
   failed: ['Talebiniz gönderilemedi.', `Bilgileriniz silinmedi. Aşağıdaki metni e-posta uygulamanızla ${INQUIRY_EMAIL} adresine gönderebilir veya biraz sonra yeniden deneyebilirsiniz.`]
 };
 function showInquiry(state, text, business) {
@@ -81,6 +81,7 @@ function showInquiry(state, text, business) {
 }
 async function sendInquiry(data, text) {
   const business = data.get('business').trim();
+  const email = data.get('email').trim();
   const response = await fetch(INQUIRY_ENDPOINT, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -89,7 +90,8 @@ async function sendInquiry(data, text) {
       _template: 'box',
       _honey: data.get('_honey'),
       name: data.get('contact').trim(),
-      email: data.get('email').trim(),
+      phone: data.get('phone').trim(),
+      ...(email && { email }),
       Talep: text
     }),
     signal: AbortSignal.timeout(20_000)
